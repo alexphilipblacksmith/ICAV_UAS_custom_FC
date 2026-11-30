@@ -25,6 +25,7 @@
 /* ---- Loop ---- */
 #define LOOP_RATE_HZ        500         // main control loop
 #define DEBUG_RATE_DIVIDER  50          // status print every 50 loops (10 Hz)
+#define SD_LOG_RATE_DIVIDER 5           // SD log every 5 loops (100 Hz)
 
 /* ---- I2C addresses (7-bit) ---- */
 #define MPU6050_ADDRESS     0x68

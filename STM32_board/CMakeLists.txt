@@ -62,6 +62,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     CustomFC/flight/flightControl.c
     CustomFC/system/timing.c
     CustomFC/system/debugUart.c
+    CustomFC/system/sdLogger.c
     CustomFC/test/pwmTest.c
     CustomFC/math/quaternion.c
     CustomFC/estimation/attitudeEstimator.c
