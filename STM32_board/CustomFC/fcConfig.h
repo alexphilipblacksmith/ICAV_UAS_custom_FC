@@ -11,16 +11,21 @@
  *        The gyro bias isn't removed, so set this back to true before flying. */
 #define RUN_STARTUP_CALIBRATIONS false
 
-/* ---- PWM output test (CustomFC/test/pwmTest.c) ----
- * 1: main.c builds ONLY the PWM test: every motor channel sweeps 1000 -> 2000 us and repeats.
- *    The IMU, radio, estimator and flight control code isn't compiled in. PROPS OFF - 2000 us is full throttle.
- * 0: normal flight firmware.
- * (1/0, not true/false: it's used in #if) */
-#define RUN_PWM_TEST        1
+/* ---- Tests (CustomFC/test) ----
+ * RUN_TESTS=1 builds the selected bench test instead of flight startup/control.
+ * Enable one test below. Keep props off for RUN_PWM_TEST: it reaches full throttle.
+ * Values are 1/0 because these are used by #if. */
+#define RUN_TESTS           1
+#define RUN_PWM_TEST        0
+#define RUN_IMU_SD_LOG_TEST 1
+#if RUN_TESTS && ((RUN_PWM_TEST + RUN_IMU_SD_LOG_TEST) != 1)
+#error "Enable exactly one test when RUN_TESTS is enabled"
+#endif
 #define PWM_TEST_MIN_US     1000
 #define PWM_TEST_MAX_US     2000
 #define PWM_TEST_STEP_US    100
 #define PWM_TEST_HOLD_MS    5000
+#define IMU_SD_LOG_RATE_HZ  100
 
 /* ---- Loop ---- */
 #define LOOP_RATE_HZ        500         // main control loop

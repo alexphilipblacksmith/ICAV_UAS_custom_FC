@@ -32,7 +32,7 @@ static void setStep(uint16_t us){
 
 void pwmTestInit(void){
 
-    printf("\r\n=== PWM TEST === (RUN_PWM_TEST in fcConfig.h, flight code not built)\r\n"
+    printf("\r\n=== PWM TEST === (RUN_TESTS + RUN_PWM_TEST in fcConfig.h)\r\n"
            "PROPS OFF. All channels step %d..%d us in %d us steps, %d ms each, then repeat.\r\n",
            PWM_TEST_MIN_US, PWM_TEST_MAX_US, PWM_TEST_STEP_US, PWM_TEST_HOLD_MS);
     printf("Channels: PE9 = motor 1 (front), PE11 = motor 2 (right), PE13 = motor 3 (back), PE14 = motor 4 (left)\r\n");

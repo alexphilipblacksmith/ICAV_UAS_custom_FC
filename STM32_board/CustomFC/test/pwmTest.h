@@ -8,8 +8,8 @@
  * 1000 us and repeats. Each step is printed on the debug UART with the pulse widths read back
  * from the timer.
  *
- * Turned on with RUN_PWM_TEST in fcConfig.h: main.c then builds ONLY this test - no IMU,
- * radio, estimator or flight control code runs. */
+ * Select with RUN_TESTS=1 and RUN_PWM_TEST=1 in fcConfig.h. The flight startup,
+ * radio, estimator and flight control do not run. */
 
 void pwmTestInit(void);     // after motorInit and debugUartInit
 void pwmTestUpdate(void);   // call from the main loop, as often as you like (doesn't block)

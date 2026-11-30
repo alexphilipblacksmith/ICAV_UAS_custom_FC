@@ -64,6 +64,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     CustomFC/system/debugUart.c
     CustomFC/system/sdLogger.c
     CustomFC/test/pwmTest.c
+    CustomFC/test/imuSdLogTest.c
     CustomFC/math/quaternion.c
     CustomFC/estimation/attitudeEstimator.c
 )
