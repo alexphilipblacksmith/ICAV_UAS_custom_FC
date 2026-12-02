@@ -139,10 +139,19 @@ static void escCalibrationCheck(void){
   }
 }
 
-// Accelerometer calibration, picked with the sticks at power-up (arm switch off, throttle down):
+// Accelerometer calibration, picked with the sticks (arm switch off, throttle down):
 //   roll stick held full LEFT  -> accel calibration (pick the drone up, hold it still in many orientations)
 //   roll stick held full RIGHT -> level trim (drone on a level surface)
-// Runs after the gyro calibration, so keep the drone still until it starts. Power cycle afterwards.
+// Either at power-up (checked once, after the gyro calibration), or any time while disarmed by
+// holding the stick for CAL_STICK_HOLD_S (see calibrationStickCommand). Power cycle afterwards.
+#define CAL_STICK_HOLD_S 3.0f
+
+static const char *calPick(const radioCommand *cmd){
+  if (cmd->roll < -0.8f) return "LEFT = accel calibration";
+  if (cmd->roll > 0.8f) return "RIGHT = level trim";
+  return "centre = none";
+}
+
 static void imuCalibrationCheck(void){
   radioCommand cmd = {0};
   uint32_t start = HAL_GetTick();
@@ -152,10 +161,53 @@ static void imuCalibrationCheck(void){
     rcInputUpdate();
     linked = rcInputGetCommand(&cmd);
   }
-  if (!linked || cmd.armSwitch || cmd.throttle > 0.1f) return;
+
+  // Say what was read, so it's clear why a calibration did or didn't start
+  printf("Calibration stick check: radio %s, arm switch %s, throttle %d%%, roll %d%% (%s)\r\n",
+         linked ? "linked" : "NOT LINKED", cmd.armSwitch ? "ON" : "off",
+         (int)(cmd.throttle * 100.0f), (int)(cmd.roll * 100.0f), calPick(&cmd));
+  if (!linked || cmd.armSwitch || cmd.throttle > 0.1f)
+  {
+    printf("  -> no calibration (needs radio linked, arm switch off, throttle below 10%%)\r\n");
+    return;
+  }
 
   if (cmd.roll < -0.8f) imuCalRunAccel();
   else if (cmd.roll > 0.8f) imuCalRunLevel();
+}
+
+// Same choice while disarmed in the main loop: hold the roll stick full left/right for 3 s.
+// The calibration never returns, so the watchdog is stretched to 8 s first (saving to flash
+// blocks for a couple of seconds) and the calibration code keeps feeding it.
+static void calibrationStickCommand(const fcStatus *fc, const radioCommand *cmd, bool linkUp, float dt){
+  static float held = 0.0f;
+  static int heldDir = 0;
+
+  int dir = 0;
+  if (fc->armState == FC_DISARMED && linkUp && !cmd->armSwitch && cmd->throttle < 0.1f)
+  {
+    if (cmd->roll < -0.8f) dir = -1;
+    else if (cmd->roll > 0.8f) dir = 1;
+  }
+
+  if (dir != heldDir)
+  {
+    if (heldDir != 0 && held > 0.3f) printf("Calibration cancelled (stick released)\r\n");
+    held = 0.0f;
+    heldDir = dir;
+    if (dir != 0) printf("Keep holding for %d s to start the %s\r\n", (int)CAL_STICK_HOLD_S,
+                         dir < 0 ? "ACCEL CALIBRATION" : "LEVEL TRIM");
+    return;
+  }
+  if (dir == 0) return;
+
+  held += dt;
+  if (held < CAL_STICK_HOLD_S) return;
+
+  printf("Starting %s. Let go of the stick.\r\n", dir < 0 ? "accel calibration" : "level trim");
+  watchdogStart(8000);
+  if (dir < 0) imuCalRunAccel();
+  else imuCalRunLevel();
 }
 
 static const char *armStateName(fcArmState s){
@@ -316,6 +368,7 @@ int main(void)
   if (sdLoggerInit()) printf("SD card mounted\r\n");
   else printf("SD card not mounted (missing card or FatFs not generated yet)\r\n");
   printf("Ready. Angle mode: arm switch on with throttle down to arm\r\n");
+  printf("To calibrate: disarmed, throttle down, hold roll full LEFT (accel) or RIGHT (level trim) for 3 s\r\n");
 
   i2cIMUData imu = {0};
   const uint32_t periodUs = 1000000u / LOOP_RATE_HZ;
@@ -377,6 +430,7 @@ int main(void)
     state.gyro = (vector3){imu.gyroX, imu.gyroY, imu.gyroZ};
     state.imuHealthy = imuFailures < IMU_FAIL_LIMIT;
     flightControlUpdate(&state, &cmd, linkUp, dt);
+    calibrationStickCommand(flightControlStatus(), &cmd, linkUp, dt);
 
     // ---- Housekeeping ----
     const fcStatus *fc = flightControlStatus();

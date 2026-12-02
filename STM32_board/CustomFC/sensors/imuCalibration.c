@@ -2,6 +2,7 @@
 #include "i2c_IMU.h"
 #include "accelFit.h"
 #include "fcConfig.h"
+#include "timing.h"
 #include <stdio.h>
 #include <stddef.h>
 #include <string.h>
@@ -76,6 +77,7 @@ static bool writeRecord(calRecord *rec){
 
     printf("Saving to flash (takes a couple of seconds)...\r\n");
 
+    watchdogKick();
     HAL_FLASH_Unlock();
     __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_EOP | FLASH_FLAG_OPERR | FLASH_FLAG_WRPERR |
                            FLASH_FLAG_PGAERR | FLASH_FLAG_PGPERR | FLASH_FLAG_PGSERR);
@@ -93,6 +95,7 @@ static bool writeRecord(calRecord *rec){
         ok = HAL_FLASH_Program(FLASH_TYPEPROGRAM_WORD, calFlashAddress + 4u * i, words[i]) == HAL_OK;
     }
     HAL_FLASH_Lock();
+    watchdogKick();
 
     calRecord check;
     ok = ok && readRecord(&check) && memcmp(&check, rec, sizeof(calRecord)) == 0;
@@ -122,6 +125,7 @@ static void finished(const char *msg){
     while(1){
         HAL_GPIO_TogglePin(GPIOA, GPIO_PIN_6);
         HAL_Delay(1000);
+        watchdogKick();
     }
 }
 
@@ -198,6 +202,7 @@ void imuCalRunAccel(void){
                 good++;
             }
             HAL_Delay(2);
+            watchdogKick();
         }
         if(good < stillWindow / 2) continue;
 
@@ -289,7 +294,7 @@ void imuCalRunAccel(void){
     rec.corr.accelScale = scale;
     if(!writeRecord(&rec)) finished("");
 
-    finished("Accel calibration done. Next: level trim (drone on a level surface, roll stick right at power-up).");
+    finished("Accel calibration done. Next: level trim (drone on a level surface, roll stick held right).");
 }
 
 
@@ -325,6 +330,7 @@ void imuCalRunLevel(void){
             good++;
         }
         HAL_Delay(2);
+        watchdogKick();
     }
     if(good < levelSamples / 2) finished("IMU read errors. NOT saved.");
 
