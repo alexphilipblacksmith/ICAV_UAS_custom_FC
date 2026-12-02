@@ -62,7 +62,21 @@ Channel map, AETR, in `rcInput.h`:
 Mounting: chip x arrow pointing **forward**, components facing **up**, near the centre of the frame.
 For any other orientation, change `IMU_AXIS_*` in `CustomFC/sensors/i2c_IMU.h`.
 
-## Debug UART (USART1, 115200 baud, 8N1)
+## Terminal output: board's own USB port (USB_OTG_FS, CDC virtual COM port)
+
+| Board pin | Function |
+|---|---|
+| **PA11** | USB_OTG_FS_DM (D-) |
+| **PA12** | USB_OTG_FS_DP (D+) |
+
+Plug the board's micro-USB into the PC: it appears as a COM port ("ICAV FC Virtual ComPort",
+Windows 10/11 has the driver built in). Open it in any serial terminal; the baud rate doesn't matter.
+All startup, calibration and status text goes here. Code: `USB_DEVICE/`, `CustomFC/system/usbSerial.c`.
+VBUS sensing is off (PA9 is the UART below).
+
+## Debug UART (USART1, 115200 baud, 8N1), optional
+
+The same text also goes out here, for a USB-serial adapter if you ever have one.
 
 | Board pin | Function | Connect to USB-serial adapter |
 |---|---|---|
@@ -93,17 +107,18 @@ DMA2 Stream 3 (RX) / Stream 6 (TX). Log files are `LOGxxxx.BIN`. Convert them wi
 | **PA6** | Status LED (active low). Slow blink = disarmed, solid = armed, fast blink = startup fault |
 | PA7 | Second onboard LED, unused |
 | PA13 / PA14 | SWDIO / SWCLK (ST-Link programming) |
+| PH0 / PH1 | 8 MHz crystal (HSE). Clocks: 168 MHz CPU, 48 MHz USB |
 
 ## Peripherals not available for new wiring
 
-TIM1 (motors), USART1 (debug), USART2 (receiver), I2C1 (IMU), SDIO (SD),
+TIM1 (motors), USART1 (debug), USART2 (receiver), I2C1 (IMU), SDIO (SD), USB_OTG_FS (terminal),
 DMA1 Stream 5, DMA2 Streams 3/6/7, IWDG (100 ms watchdog in flight).
 
 ## First-flight checklist (props OFF until step 7)
 
 1. `fcConfig.h`: `RUN_TESTS 0` and `RUN_STARTUP_CALIBRATIONS true` (the flight build).
 2. Receiver: ELRS failsafe set to **No Pulses** (the default), so a lost link stops the frames.
-3. Debug UART: the `stk` values must read roll right / pitch forward / yaw right = **+**,
+3. USB terminal: the `stk` values must read roll right / pitch forward / yaw right = **+**,
    throttle 0..100, `A` with the arm switch on. Otherwise flip `RC_SIGN_*` in `rcInput.h`.
 4. Tilt the frame by hand: `att` roll + when the right side is down, pitch + with the nose up,
    yaw + when turned nose-right. Otherwise fix `IMU_AXIS_*`.

@@ -19,6 +19,7 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "fatfs.h"
+#include "usb_device.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -35,6 +36,7 @@
 #include "timing.h"
 #include "debugUart.h"
 #include "sdLogger.h"
+#include "usbSerial.h"
 #include <stdio.h>
 /* USER CODE END Includes */
 
@@ -86,9 +88,16 @@ static void MX_SDIO_SD_Init(void);
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
 
+// Text goes to the board's USB port (virtual COM port) and to the debug UART (PA9) if wired
+static void consoleWrite(const char *data, int len){
+  usbSerialWrite(data, len);
+  debugUartWrite(data, len);
+}
+
 int _write(int file, char *ptr, int len){
   (void)file;
-  return debugUartWrite(ptr, len);
+  consoleWrite(ptr, len);
+  return len;
 }
 
 #if !RUN_TESTS   // flight-only helpers are excluded from test builds
@@ -184,7 +193,7 @@ static void printStatus(const fcStatus *fc, const i2cIMUData *imu, const attitud
     (int)(fc->thrust * 100.0f),
     (unsigned)pulses[0], (unsigned)pulses[1], (unsigned)pulses[2], (unsigned)pulses[3],
     linkUp ? "UP" : "LOST", (unsigned)rc->linkStats.uplinkLinkQuality, (unsigned long)maxLoopUs);
-  if (n > 0) debugUartWrite(line, n < (int)sizeof(line) ? n : (int)sizeof(line) - 1);
+  if (n > 0) consoleWrite(line, n < (int)sizeof(line) ? n : (int)sizeof(line) - 1);
 }
 // Starting attitude from the averaged accelerometer. Drone still, like the gyro calibration.
 static bool attitudeInitFromAccel(attitudeEstimator *est){
@@ -246,6 +255,7 @@ int main(void)
   MX_TIM1_Init();
   MX_SDIO_SD_Init();
   MX_FATFS_Init();
+  MX_USB_DEVICE_Init();
   /* USER CODE BEGIN 2 */
 
   // Motors stopped before anything else, so the ESCs see a valid stop signal
@@ -434,12 +444,11 @@ void SystemClock_Config(void)
   /** Initializes the RCC Oscillators according to the specified parameters
   * in the RCC_OscInitTypeDef structure.
   */
-  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI;
-  RCC_OscInitStruct.HSIState = RCC_HSI_ON;
-  RCC_OscInitStruct.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT;
+  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSE;
+  RCC_OscInitStruct.HSEState = RCC_HSE_ON;
   RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
-  RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSI;
-  RCC_OscInitStruct.PLL.PLLM = 16;
+  RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;
+  RCC_OscInitStruct.PLL.PLLM = 8;
   RCC_OscInitStruct.PLL.PLLN = 336;
   RCC_OscInitStruct.PLL.PLLP = RCC_PLLP_DIV2;
   RCC_OscInitStruct.PLL.PLLQ = 7;
@@ -709,6 +718,7 @@ static void MX_GPIO_Init(void)
   /* USER CODE END MX_GPIO_Init_1 */
 
   /* GPIO Ports Clock Enable */
+  __HAL_RCC_GPIOH_CLK_ENABLE();
   __HAL_RCC_GPIOA_CLK_ENABLE();
   __HAL_RCC_GPIOE_CLK_ENABLE();
   __HAL_RCC_GPIOC_CLK_ENABLE();
