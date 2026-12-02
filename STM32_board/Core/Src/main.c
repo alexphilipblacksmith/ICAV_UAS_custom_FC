@@ -162,19 +162,23 @@ static const char *armStateName(fcArmState s){
 // Accel in mm/s^2, gyro in mrad/s. Level and still: accel ~ (0, 0, -9810).
 // Tilt nose down: accel x < 0. Right side down: accel y < 0.
 // Roll right, nose up, yaw right (clockwise from above): each gyro axis goes positive.
-// att = estimated roll, pitch in degrees (right side down / nose up positive).
-static void printStatus(const fcStatus *fc, const i2cIMUData *imu, const attitudeEstimator *est, bool linkUp, uint32_t maxLoopUs){
+// att = estimated roll, pitch, yaw in degrees (right side down / nose up / nose right positive).
+// stk = sticks in % after sign and deadband: roll, pitch, yaw (right / forward / right = +), throttle, arm switch.
+static void printStatus(const fcStatus *fc, const i2cIMUData *imu, const attitudeEstimator *est, const radioCommand *cmd,
+                        bool linkUp, uint32_t maxLoopUs){
   float roll = 0.0f, pitch = 0.0f;
   attEstGetRollPitch(est, &roll, &pitch);
   uint16_t pulses[4];
   motorGetPulses(pulses);
   const crsfParser *rc = rcInputGetParser();
 
-  char line[240];
+  char line[256];
   int n = snprintf(line, sizeof(line),
-    "%s(%s)  att %4d %4d  acc %6d %6d %6d  gyro %5d %5d %5d  thr %3d%%  m %4u %4u %4u %4u  rc %s LQ %3u  loop %4lu us\r\n",
+    "%s(%s)  att %4d %4d %4d  stk %4d %4d %4d %3d %c  acc %6d %6d %6d  gyro %5d %5d %5d  thr %3d%%  m %4u %4u %4u %4u  rc %s LQ %3u  loop %4lu us\r\n",
     armStateName(fc->armState), fc->disarmReason,
-    (int)(roll * 57.2958f), (int)(pitch * 57.2958f),
+    (int)(roll * 57.2958f), (int)(pitch * 57.2958f), (int)(quaternionYaw(est->q) * 57.2958f),
+    (int)(cmd->roll * 100.0f), (int)(cmd->pitch * 100.0f), (int)(cmd->yaw * 100.0f), (int)(cmd->throttle * 100.0f),
+    cmd->armSwitch ? 'A' : '-',
     (int)(imu->accelX * 1000.0f), (int)(imu->accelY * 1000.0f), (int)(imu->accelZ * 1000.0f),
     (int)(imu->gyroX * 1000.0f), (int)(imu->gyroY * 1000.0f), (int)(imu->gyroZ * 1000.0f),
     (int)(fc->thrust * 100.0f),
@@ -374,6 +378,8 @@ int main(void)
     {
       uint16_t pulses[4];
       motorGetPulses(pulses);
+      float roll = 0.0f, pitch = 0.0f;
+      attEstGetRollPitch(&attEst, &roll, &pitch);
       LogRecord rec = {
         .timestampUs = nowUs,
         .accelX      = imu.accelX,
@@ -383,7 +389,10 @@ int main(void)
         .gyroY       = imu.gyroY,
         .gyroZ       = imu.gyroZ,
         .imuTemp     = imu.temp,
-        .motorPwm    = { pulses[0], pulses[1], pulses[2], pulses[3] }
+        .motorPwm    = { pulses[0], pulses[1], pulses[2], pulses[3] },
+        .roll        = roll,
+        .pitch       = pitch,
+        .yaw         = quaternionYaw(attEst.q)
       };
       sdLoggerPush(&rec);
     }
@@ -398,7 +407,7 @@ int main(void)
 
     if (loopCount % DEBUG_RATE_DIVIDER == 7 && debugUartIdle())
     {
-      printStatus(fc, &imu, &attEst, linkUp, maxLoopUs);
+      printStatus(fc, &imu, &attEst, &cmd, linkUp, maxLoopUs);
       maxLoopUs = 0;
     }
 

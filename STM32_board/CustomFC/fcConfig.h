@@ -9,15 +9,15 @@
  *        accel calibration / level trim stick check, attitude init retried until it works.
  * false: bench test. Skips all of those and goes straight to the control loop and PWM outputs.
  *        The gyro bias isn't removed, so set this back to true before flying. */
-#define RUN_STARTUP_CALIBRATIONS false
+#define RUN_STARTUP_CALIBRATIONS true
 
 /* ---- Tests (CustomFC/test) ----
  * RUN_TESTS=1 builds the selected bench test instead of flight startup/control.
  * Enable one test below. Keep props off for RUN_PWM_TEST: it reaches full throttle.
  * Values are 1/0 because these are used by #if. */
-#define RUN_TESTS           1
+#define RUN_TESTS           0
 #define RUN_PWM_TEST        0
-#define RUN_IMU_SD_LOG_TEST 1
+#define RUN_IMU_SD_LOG_TEST 0
 #if RUN_TESTS && ((RUN_PWM_TEST + RUN_IMU_SD_LOG_TEST) != 1)
 #error "Enable exactly one test when RUN_TESTS is enabled"
 #endif
@@ -66,9 +66,26 @@
 #define RATE_I_LIMIT        0.5f        // integral clamp
 #define RATE_OUT_LIMIT      0.5f        // max moment command
 
+/* ---- Rate loop feedforward, added to the PID output. All 0 = off ----
+ * Tune after the PIDs fly well. Raise until stick response is crisp, back off at overshoot.
+ * RATE_FF_*   : moment per rad/s of setpoint. Mainly yaw (prop drag needs a steady moment)
+ * RATE_FF_D_* : moment per rad/s^2 of setpoint change (M = I*alpha). Mainly roll/pitch */
+#define RATE_FF_ROLL        0.0f
+#define RATE_FF_PITCH       0.0f
+#define RATE_FF_YAW         0.0f
+#define RATE_FF_D_ROLL      0.0f
+#define RATE_FF_D_PITCH     0.0f
+#define RATE_FF_D_YAW       0.0f
+#define RATE_FF_D_CUTOFF_HZ 20.0f       // smooths the stepped RC setpoint before differentiating
+
 /* ---- Throttle ---- */
 #define HOVER_THROTTLE      0.5f        // thrust at mid stick. Raise/lower once you know the hover point
 #define LOW_THROTTLE        0.05f       // below this we assume we're on the ground (integrators reset)
+
+/* ---- Tilt compensation (feedforward) ---- */
+// Tilted by angle a, only cos(a) of the thrust holds the drone up, so thrust is divided by cos(a)
+#define TILT_COMP_ENABLE    1           // 1 = on, 0 = off
+#define TILT_COMP_MIN_COS   0.7f        // cap the boost at 1/0.7 = 1.43x (about 45 deg of tilt)
 
 /* ---- Safety ---- */
 #define ARM_MAX_THROTTLE    0.05f       // throttle must be down to arm

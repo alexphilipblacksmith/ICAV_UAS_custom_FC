@@ -11,7 +11,7 @@
 
 #if SDLOGGER_HAS_FATFS
 
-// 16 KB RAM ring buffer (~409 records). At 100 Hz (4 KB/s), absorbs ~4 seconds of SD card stalls.
+// 16 KB RAM ring buffer (~315 records). At 100 Hz (5.2 KB/s), absorbs ~3 seconds of SD card stalls.
 #define LOG_BUFFER_SIZE 16384u
 #define SECTOR_SIZE     512u
 
@@ -79,7 +79,8 @@ bool sdLoggerPush(const LogRecord *record){
 void sdLoggerProcess(void){
     if(!isLogging) return;
 
-    while(bufferAvailable() >= SECTOR_SIZE){
+    // One sector per call keeps the time spent here short; 500 calls/s is far more than needed
+    if(bufferAvailable() >= SECTOR_SIZE){
         uint8_t writeChunk[SECTOR_SIZE];
         for(uint16_t i = 0; i < SECTOR_SIZE; i++){
             writeChunk[i] = ringBuffer[tail];

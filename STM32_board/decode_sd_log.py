@@ -2,16 +2,18 @@
 
 import argparse
 import csv
+import math
 import struct
 from pathlib import Path
 
-# Matches LogRecord in CustomFC/system/sdLogger.h (packed, little-endian, 40 bytes):
+# Matches LogRecord in CustomFC/system/sdLogger.h (packed, little-endian, 52 bytes):
 #   uint32_t timestampUs
 #   float    accelX, accelY, accelZ
 #   float    gyroX, gyroY, gyroZ
 #   float    imuTemp
 #   uint16_t motorPwm[4]
-RECORD_FORMAT = "<IfffffffHHHH"
+#   float    roll, pitch, yaw   [rad] (written out in degrees)
+RECORD_FORMAT = "<IfffffffHHHHfff"
 RECORD_SIZE = struct.calcsize(RECORD_FORMAT)
 
 CSV_HEADERS = [
@@ -28,6 +30,9 @@ CSV_HEADERS = [
     "motor2_us",
     "motor3_us",
     "motor4_us",
+    "roll_deg",
+    "pitch_deg",
+    "yaw_deg",
 ]
 
 
@@ -47,7 +52,7 @@ def convert_bin_to_csv(bin_path: Path, csv_path: Path) -> None:
         writer.writerow(CSV_HEADERS)
 
         for offset in range(0, num_records * RECORD_SIZE, RECORD_SIZE):
-            ts_us, ax, ay, az, gx, gy, gz, temp, m1, m2, m3, m4 = struct.unpack_from(
+            ts_us, ax, ay, az, gx, gy, gz, temp, m1, m2, m3, m4, roll, pitch, yaw = struct.unpack_from(
                 RECORD_FORMAT, raw, offset
             )
             if first_ts is None:
@@ -69,6 +74,9 @@ def convert_bin_to_csv(bin_path: Path, csv_path: Path) -> None:
                 m2,
                 m3,
                 m4,
+                f"{math.degrees(roll):.3f}",
+                f"{math.degrees(pitch):.3f}",
+                f"{math.degrees(yaw):.3f}",
             ])
 
     duration_s = (last_ts - first_ts) * 1e-6 if first_ts is not None else 0.0

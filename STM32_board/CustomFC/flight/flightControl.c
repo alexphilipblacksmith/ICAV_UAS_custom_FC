@@ -73,6 +73,10 @@ void flightControlInit(void){
     float outLimit[3] = {RATE_OUT_LIMIT, RATE_OUT_LIMIT, RATE_OUT_LIMIT};
     rateCtrlInit(&rateCtrl, kp, ki, kd, iLimit, outLimit);
 
+    float ff[3] = {RATE_FF_ROLL, RATE_FF_PITCH, RATE_FF_YAW};
+    float ffD[3] = {RATE_FF_D_ROLL, RATE_FF_D_PITCH, RATE_FF_D_YAW};
+    rateCtrlSetFeedforward(&rateCtrl, ff, ffD, RATE_FF_D_CUTOFF_HZ);
+
     status = (fcStatus){0};
     disarm("startup");
 }
@@ -183,6 +187,12 @@ void flightControlUpdate(const vehicleState *state, const radioCommand *cmd, boo
     float measured[3] = {state->gyro.x, state->gyro.y, state->gyro.z};
     float moments[3];
     rateCtrlUpdate(&rateCtrl, rates, measured, dt, moments);
+
+    // Tilt feedforward: status.thrust keeps the uncompensated value, so the failsafe hold
+    // doesn't compensate twice
+#if TILT_COMP_ENABLE
+    thrust = clampf(thrust / fmaxf(cosTilt, TILT_COMP_MIN_COS), 0.0f, 1.0f);
+#endif
 
     mixerPlus(thrust, moments, status.motorCmd);
     motorWrite(status.motorCmd, true);

@@ -6,7 +6,7 @@
 
 /* Non-blocking binary flight data logger for an onboard SD card (FatFs).
  *
- * The 500 Hz control loop pushes fixed-size 40-byte LogRecord structs into a
+ * The 500 Hz control loop pushes fixed-size 52-byte LogRecord structs into a
  * RAM ring buffer (< 1 us, never waits for the card). sdLoggerProcess() flushes
  * full 512-byte sectors to FatFs outside the time-critical path.
  *
@@ -23,7 +23,12 @@ typedef struct {
     float    gyroZ;
     float    imuTemp;       // [degC]
     uint16_t motorPwm[4];   // motor outputs [us] (1000..2000)
+    float    roll;          // estimated attitude, ZYX Euler [rad]. + = right side down
+    float    pitch;         // + = nose up
+    float    yaw;           // + = nose right. No magnetometer: starts at 0 and drifts
 } LogRecord;
+// Keep decode_sd_log.py in step with this layout
+_Static_assert(sizeof(LogRecord) == 52, "LogRecord layout changed: update decode_sd_log.py");
 #pragma pack(pop)
 
 bool sdLoggerInit(void);
