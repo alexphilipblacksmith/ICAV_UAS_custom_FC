@@ -1,6 +1,6 @@
 #include "imuSdLogTest.h"
 #include "fcConfig.h"
-#include "i2c_IMU.h"
+#include "SPI_IMU.h"
 #include "sdLogger.h"
 #include "timing.h"
 #include "motorOutput.h"
@@ -26,21 +26,21 @@ void imuSdLogTestInit(void){
     sampleCount = 0;
     failedReads = 0;
 
-    if (!i2cImuInit()) {
-        printf("IMU SD test: MPU6050 init failed\r\n");
+    if (!spiImuInit()) {
+        printf("IMU SD test: ICM42688P init failed\r\n");
         return;
     }
     imuCalLoad();   // same accel corrections as in flight, if calibrated
 
     // Angles need the gyro bias removed and a starting attitude: keep the board still
     printf("IMU SD test: keep still, calibrating gyro\r\n");
-    while (!i2cImuCalibrateGyro(1000)) {
+    while (!spiImuCalibrateGyro(1000)) {
         printf("IMU SD test: gyro calibration failed (moved?), retrying\r\n");
         HAL_Delay(500);
     }
-    i2cIMUData first;
+    spiIMUData first;
     attEst.initialised = false;
-    if (i2cImuRead(&first)) attEstInit(&attEst, (vector3){first.accelX, first.accelY, first.accelZ});
+    if (spiImuRead(&first)) attEstInit(&attEst, (vector3){first.accelX, first.accelY, first.accelZ});
 
     if (!sdLoggerInit()) {
         printf("IMU SD test: SD mount failed\r\n");
@@ -81,8 +81,8 @@ void imuSdLogTestUpdate(void){
         nextSampleUs += periodUs;
         if ((int32_t)(nowUs - nextSampleUs) >= (int32_t)periodUs) nextSampleUs = nowUs + periodUs;
 
-        i2cIMUData imu;
-        if (i2cImuRead(&imu)) {
+        spiIMUData imu;
+        if (spiImuRead(&imu)) {
             vector3 gyro = {imu.gyroX, imu.gyroY, imu.gyroZ};
             vector3 accel = {imu.accelX, imu.accelY, imu.accelZ};
             if (attEst.initialised) attEstUpdate(&attEst, gyro, accel, (float)(nowUs - lastUs) * 1e-6f);

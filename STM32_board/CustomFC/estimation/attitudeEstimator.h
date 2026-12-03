@@ -26,7 +26,7 @@ typedef struct{
 // Returns false if the accel reading makes no sense (|a| far from 1 g).
 bool attEstInit(attitudeEstimator *est, vector3 accel);
 
-// gyro [rad/s] and accel [m/s^2] in the body frame, as from i2cImuRead()
+// gyro [rad/s] and accel [m/s^2] in the body frame, as from spiImuRead()
 void attEstUpdate(attitudeEstimator *est, vector3 gyro, vector3 accel, float dt);
 
 // Roll, pitch (ZYX Euler) [rad], for printing

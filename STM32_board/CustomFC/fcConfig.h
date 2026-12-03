@@ -32,9 +32,6 @@
 #define DEBUG_RATE_DIVIDER  50          // status print every 50 loops (10 Hz)
 #define SD_LOG_RATE_DIVIDER 5           // SD log every 5 loops (100 Hz)
 
-/* ---- I2C addresses (7-bit) ---- */
-#define MPU6050_ADDRESS     0x68
-
 /* ---- Limits (same as the simulation) ---- */
 #define MAX_TILT_DEG        20.0f       // max roll/pitch from the sticks
 #define MAX_RATE_ROLL       3.0f        // [rad/s]

@@ -25,7 +25,7 @@
 /* USER CODE BEGIN Includes */
 
 #include "fcConfig.h"
-#include "i2c_IMU.h"
+#include "SPI_IMU.h"
 #include "rcInput.h"
 #include "motorOutput.h"
 #include "flightControl.h"
@@ -56,11 +56,11 @@
 /* USER CODE END PM */
 
 /* Private variables ---------------------------------------------------------*/
-I2C_HandleTypeDef hi2c1;
-
 SD_HandleTypeDef hsd;
 DMA_HandleTypeDef hdma_sdio_rx;
 DMA_HandleTypeDef hdma_sdio_tx;
+
+SPI_HandleTypeDef hspi3;
 
 TIM_HandleTypeDef htim1;
 
@@ -76,11 +76,11 @@ UART_HandleTypeDef huart2;
 void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 static void MX_DMA_Init(void);
-static void MX_I2C1_Init(void);
 static void MX_USART1_UART_Init(void);
 static void MX_USART2_UART_Init(void);
 static void MX_TIM1_Init(void);
 static void MX_SDIO_SD_Init(void);
+static void MX_SPI3_Init(void);
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
@@ -225,7 +225,7 @@ static const char *armStateName(fcArmState s){
 // Roll right, nose up, yaw right (clockwise from above): each gyro axis goes positive.
 // att = estimated roll, pitch, yaw in degrees (right side down / nose up / nose right positive).
 // stk = sticks in % after sign and deadband: roll, pitch, yaw (right / forward / right = +), throttle, arm switch.
-static void printStatus(const fcStatus *fc, const i2cIMUData *imu, const attitudeEstimator *est, const radioCommand *cmd,
+static void printStatus(const fcStatus *fc, const spiIMUData *imu, const attitudeEstimator *est, const radioCommand *cmd,
                         bool linkUp, uint32_t maxLoopUs){
   float roll = 0.0f, pitch = 0.0f;
   attEstGetRollPitch(est, &roll, &pitch);
@@ -249,13 +249,13 @@ static void printStatus(const fcStatus *fc, const i2cIMUData *imu, const attitud
 }
 // Starting attitude from the averaged accelerometer. Drone still, like the gyro calibration.
 static bool attitudeInitFromAccel(attitudeEstimator *est){
-  i2cIMUData imu;
+  spiIMUData imu;
   vector3 sum = {0.0f, 0.0f, 0.0f};
   int good = 0;
   for (int i = 0; i < ATT_EST_INIT_SAMPLES; i++)
   {
     rcInputUpdate();
-    if (i2cImuRead(&imu))
+    if (spiImuRead(&imu))
     {
       sum.x += imu.accelX; sum.y += imu.accelY; sum.z += imu.accelZ;
       good++;
@@ -301,13 +301,13 @@ int main(void)
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
   MX_DMA_Init();
-  MX_I2C1_Init();
   MX_USART1_UART_Init();
   MX_USART2_UART_Init();
   MX_TIM1_Init();
   MX_SDIO_SD_Init();
   MX_FATFS_Init();
   MX_USB_DEVICE_Init();
+  MX_SPI3_Init();
   /* USER CODE BEGIN 2 */
 
   // Motors stopped before anything else, so the ESCs see a valid stop signal
@@ -327,7 +327,7 @@ int main(void)
 #error "RUN_TESTS is enabled, but no test is selected in fcConfig.h"
 #endif
 #else
-  if (!i2cImuInit()) startupFault("MPU6050");
+  if (!spiImuInit()) startupFault("ICM42688P");
   imuCalStatus imuCal = imuCalLoad();
   printf("Accel calibration: %s, level trim: %s\r\n",
          imuCal.accelCalibrated ? "yes" : "NOT DONE", imuCal.levelTrimmed ? "yes" : "NOT DONE");
@@ -341,7 +341,7 @@ int main(void)
     escCalibrationCheck();
 
     // Gyro bias: keep the drone still
-    while (!i2cImuCalibrateGyro(1000))
+    while (!spiImuCalibrateGyro(1000))
     {
       printf("Gyro calibration failed (moved?), retrying\r\n");
       HAL_Delay(500);
@@ -370,7 +370,7 @@ int main(void)
   printf("Ready. Angle mode: arm switch on with throttle down to arm\r\n");
   printf("To calibrate: disarmed, throttle down, hold roll full LEFT (accel) or RIGHT (level trim) for 3 s\r\n");
 
-  i2cIMUData imu = {0};
+  spiIMUData imu = {0};
   const uint32_t periodUs = 1000000u / LOOP_RATE_HZ;
   uint32_t lastLoopUs = micros();
   uint32_t nextLoopUs = lastLoopUs + periodUs;
@@ -410,7 +410,7 @@ int main(void)
     // ---- Sensors ----
     rcInputUpdate();
 
-    if (i2cImuRead(&imu))
+    if (spiImuRead(&imu))
     {
       imuFailures = 0;
       vector3 gyro = {imu.gyroX, imu.gyroY, imu.gyroZ};
@@ -527,40 +527,6 @@ void SystemClock_Config(void)
 }
 
 /**
-  * @brief I2C1 Initialization Function
-  * @param None
-  * @retval None
-  */
-static void MX_I2C1_Init(void)
-{
-
-  /* USER CODE BEGIN I2C1_Init 0 */
-
-  /* USER CODE END I2C1_Init 0 */
-
-  /* USER CODE BEGIN I2C1_Init 1 */
-
-  /* USER CODE END I2C1_Init 1 */
-  hi2c1.Instance = I2C1;
-  hi2c1.Init.ClockSpeed = 400000;
-  hi2c1.Init.DutyCycle = I2C_DUTYCYCLE_2;
-  hi2c1.Init.OwnAddress1 = 0;
-  hi2c1.Init.AddressingMode = I2C_ADDRESSINGMODE_7BIT;
-  hi2c1.Init.DualAddressMode = I2C_DUALADDRESS_DISABLE;
-  hi2c1.Init.OwnAddress2 = 0;
-  hi2c1.Init.GeneralCallMode = I2C_GENERALCALL_DISABLE;
-  hi2c1.Init.NoStretchMode = I2C_NOSTRETCH_DISABLE;
-  if (HAL_I2C_Init(&hi2c1) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  /* USER CODE BEGIN I2C1_Init 2 */
-
-  /* USER CODE END I2C1_Init 2 */
-
-}
-
-/**
   * @brief SDIO Initialization Function
   * @param None
   * @retval None
@@ -585,6 +551,44 @@ static void MX_SDIO_SD_Init(void)
   /* USER CODE BEGIN SDIO_Init 2 */
 
   /* USER CODE END SDIO_Init 2 */
+
+}
+
+/**
+  * @brief SPI3 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_SPI3_Init(void)
+{
+
+  /* USER CODE BEGIN SPI3_Init 0 */
+
+  /* USER CODE END SPI3_Init 0 */
+
+  /* USER CODE BEGIN SPI3_Init 1 */
+
+  /* USER CODE END SPI3_Init 1 */
+  /* SPI3 parameter configuration*/
+  hspi3.Instance = SPI3;
+  hspi3.Init.Mode = SPI_MODE_MASTER;
+  hspi3.Init.Direction = SPI_DIRECTION_2LINES;
+  hspi3.Init.DataSize = SPI_DATASIZE_8BIT;
+  hspi3.Init.CLKPolarity = SPI_POLARITY_LOW;
+  hspi3.Init.CLKPhase = SPI_PHASE_1EDGE;
+  hspi3.Init.NSS = SPI_NSS_SOFT;
+  hspi3.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_2;
+  hspi3.Init.FirstBit = SPI_FIRSTBIT_MSB;
+  hspi3.Init.TIMode = SPI_TIMODE_DISABLE;
+  hspi3.Init.CRCCalculation = SPI_CRCCALCULATION_DISABLE;
+  hspi3.Init.CRCPolynomial = 10;
+  if (HAL_SPI_Init(&hspi3) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN SPI3_Init 2 */
+
+  /* USER CODE END SPI3_Init 2 */
 
 }
 
@@ -767,6 +771,7 @@ static void MX_DMA_Init(void)
   */
 static void MX_GPIO_Init(void)
 {
+  GPIO_InitTypeDef GPIO_InitStruct = {0};
   /* USER CODE BEGIN MX_GPIO_Init_1 */
 
   /* USER CODE END MX_GPIO_Init_1 */
@@ -779,8 +784,17 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOD_CLK_ENABLE();
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(SPI3_CS_GPIO_Port, SPI3_CS_Pin, GPIO_PIN_SET);
+
+  /*Configure GPIO pin : SPI3_CS_Pin */
+  GPIO_InitStruct.Pin = SPI3_CS_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(SPI3_CS_GPIO_Port, &GPIO_InitStruct);
+
   /* USER CODE BEGIN MX_GPIO_Init_2 */
-  GPIO_InitTypeDef GPIO_InitStruct = {0};
   GPIO_InitStruct.Pin   = GPIO_PIN_6; // PA6, PA7 = onboard LEDs
   GPIO_InitStruct.Mode  = GPIO_MODE_OUTPUT_PP;      // Push-pull output
   GPIO_InitStruct.Pull  = GPIO_NOPULL;

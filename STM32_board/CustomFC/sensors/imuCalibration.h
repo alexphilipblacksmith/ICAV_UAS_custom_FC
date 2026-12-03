@@ -25,7 +25,7 @@ typedef struct{
     bool levelTrimmed;
 } imuCalStatus;
 
-// At boot, after i2cImuInit: loads the saved calibration and hands it to the IMU driver
+// At boot, after spiImuInit: loads the saved calibration and hands it to the IMU driver
 imuCalStatus imuCalLoad(void);
 
 void imuCalRunAccel(void);   // never returns

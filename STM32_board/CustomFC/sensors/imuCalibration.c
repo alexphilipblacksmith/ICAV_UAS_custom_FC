@@ -1,5 +1,5 @@
 #include "imuCalibration.h"
-#include "i2c_IMU.h"
+#include "SPI_IMU.h"
 #include "accelFit.h"
 #include "fcConfig.h"
 #include "timing.h"
@@ -12,7 +12,7 @@
 #define calFlashSector   FLASH_SECTOR_7
 #define calFlashAddress  0x08060000u
 #define calMagic         0x43414C31u    // "CAL1"
-#define calVersion       1u
+#define calVersion       2u // Version 2 starts fresh for the ICM42688P; discard MPU6050 calibration.
 
 typedef struct{
     uint32_t magic;
@@ -138,10 +138,10 @@ imuCalStatus imuCalLoad(void){
     if(readRecord(&rec)){
         status.accelCalibrated = rec.accelCalibrated != 0;
         status.levelTrimmed = rec.levelTrimmed != 0;
-        i2cImuSetCorrection(&rec.corr);
+        spiImuSetCorrection(&rec.corr);
     }else{
         imuCorrection c = identity();
-        i2cImuSetCorrection(&c);
+        spiImuSetCorrection(&c);
     }
     return status;
 }
@@ -172,9 +172,9 @@ void imuCalRunAccel(void){
     static vector3 samples[maxSamples];
     int count = 0;
     bool faceSeen[6] = {false};
-    i2cIMUData imu;
+    spiIMUData imu;
 
-    i2cImuSetCorrection(NULL);   // fit the raw readings
+    spiImuSetCorrection(NULL);   // fit the raw readings
 
     printf("\r\n=== ACCEL CALIBRATION ===\r\n"
            "Hold the drone still in many different orientations, ~1 s each.\r\n"
@@ -191,7 +191,7 @@ void imuCalRunAccel(void){
         int good = 0;
 
         for(int i = 0; i < stillWindow; i++){
-            if(i2cImuRead(&imu)){
+            if(spiImuRead(&imu)){
                 float a[3] = {imu.accelX / 9.81f, imu.accelY / 9.81f, imu.accelZ / 9.81f};
                 for(int k = 0; k < 3; k++){
                     sum[k] += a[k];
@@ -311,17 +311,17 @@ void imuCalRunLevel(void){
     imuCorrection noTrim = rec.corr;
     noTrim.trimRoll = 0.0f;
     noTrim.trimPitch = 0.0f;
-    i2cImuSetCorrection(&noTrim);
+    spiImuSetCorrection(&noTrim);
 
     printf("\r\n=== LEVEL TRIM ===\r\nKeep the drone still on a level surface...\r\n");
     HAL_Delay(1000);
 
     float sum[3] = {0};
     int good = 0;
-    i2cIMUData imu;
+    spiIMUData imu;
 
     for(int i = 0; i < levelSamples; i++){
-        if(i2cImuRead(&imu)){
+        if(spiImuRead(&imu)){
             float w = sqrtf(imu.gyroX*imu.gyroX + imu.gyroY*imu.gyroY + imu.gyroZ*imu.gyroZ);
             if(w > levelGyroMax) finished("It moved. NOT saved - try again.");
             sum[0] += imu.accelX;

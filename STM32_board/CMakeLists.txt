@@ -51,8 +51,8 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     CustomFC/controllers/positionControl.c
     CustomFC/controllers/rateControl.c
     CustomFC/controllers/attitudeControl.c
-    CustomFC/sensors/i2c_IMU.c
-    CustomFC/sensors/i2cBus.c
+    CustomFC/sensors/SPI_IMU.c
+    CustomFC/sensors/spiBus.c
     CustomFC/sensors/accelFit.c
     CustomFC/sensors/imuCalibration.c
     CustomFC/receiver/crsf.c

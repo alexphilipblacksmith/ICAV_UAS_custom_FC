@@ -49,7 +49,33 @@ Channel map, AETR, in `rcInput.h`:
 | CH4 | Yaw (rudder) |
 | CH5 | Arm switch (on above 1700 µs) |
 
-## IMU: MPU6050 (I2C1, 400 kHz, address 0x68)
+## IMU: ICM42688P (SPI3, mode 0, 21 MHz)
+
+| ICM42688P pin | Board pin | Function |
+|---|---|---|
+| SCLK | **PB3** | SPI3_SCK, AF6 |
+| SDO | **PB4** | SPI3_MISO, AF6 |
+| SDI | **PB5** | SPI3_MOSI, AF6 |
+| CS | **PB6** | SPI3 chip select (GPIO, active low) |
+| VDD / VDDIO | 3V3 | Keep both within the sensor's 1.71–3.6 V supply range |
+| GND | GND | Common ground |
+
+These signal assignments are valid for the STM32F407VET6. SPI3 runs at 21 MHz
+(APB1 42 MHz / prescaler 2), below the ICM42688P's 24 MHz SPI limit and the
+fastest SPI3 rate available with this clock tree. PB3/PB4 are also JTAG pins;
+using them for SPI3 keeps the board's SWD programming pins PA13/PA14 available,
+but JTAG debugging/trace on PB3/PB4 is unavailable. The HAL SPI setup is in
+`Core/Src/main.c`; transfers and chip select are handled by
+`CustomFC/sensors/spiBus.c`, and the sensor driver is
+`CustomFC/sensors/SPI_IMU.c`.
+
+Driver API: `spiImuInit()` checks WHO_AM_I, resets/configures the sensor for
+±2000 dps, ±16 g and 1 kHz ODR; `spiImuRead()` returns sensor-axis data in
+rad/s, m/s² and °C. The flight loop, startup gyro calibration, accelerometer
+calibration, level trim and SD logging test use the SPI driver. Set the package
+orientation with `IMU_AXIS_*` in `CustomFC/sensors/SPI_IMU.h`.
+
+## Legacy MPU6050 wiring (not used by the current firmware)
 
 | MPU6050 pin | Board pin | Function |
 |---|---|---|
@@ -60,7 +86,7 @@ Channel map, AETR, in `rcInput.h`:
 | AD0 | GND / open | Keeps the address at 0x68 |
 
 Mounting: chip x arrow pointing **forward**, components facing **up**, near the centre of the frame.
-For any other orientation, change `IMU_AXIS_*` in `CustomFC/sensors/i2c_IMU.h`.
+The active driver is SPI3. I2C1 is no longer initialized by the application.
 
 ## Terminal output: board's own USB port (USB_OTG_FS, CDC virtual COM port)
 
@@ -111,7 +137,7 @@ DMA2 Stream 3 (RX) / Stream 6 (TX). Log files are `LOGxxxx.BIN`. Convert them wi
 
 ## Peripherals not available for new wiring
 
-TIM1 (motors), USART1 (debug), USART2 (receiver), I2C1 (IMU), SDIO (SD), USB_OTG_FS (terminal),
+TIM1 (motors), USART1 (debug), USART2 (receiver), SPI3 (ICM42688P), SDIO (SD), USB_OTG_FS (terminal),
 DMA1 Stream 5, DMA2 Streams 3/6/7, IWDG (100 ms watchdog in flight).
 
 ## First-flight checklist (props OFF until step 7)
